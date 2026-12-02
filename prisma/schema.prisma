@@ -84,5 +84,7 @@ model ManualClass {
   classDate  String                          // "YYYY-MM-DD"
   startTime  String?
   endTime    String?
+  className  String?                         // set for classes imported from email
+  source     String   @default("manual")    // "manual" | "email"
   createdAt  DateTime @default(now())
 }

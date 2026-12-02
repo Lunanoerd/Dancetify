@@ -6,6 +6,7 @@ import { GenreDonut } from './charts/GenreDonut'
 import { StudioBar } from './charts/StudioBar'
 import { ManualClassModal } from './ManualClassModal'
 import { WrappedCard } from './WrappedCard'
+import { EmailImportModal } from './EmailImportModal'
 
 interface Props {
   weekCounts: Record<string, number>
@@ -34,6 +35,7 @@ const sectionH: React.CSSProperties = {
 export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrappedStats, genreColors }: Props) {
   const [showManual, setShowManual] = useState(false)
   const [showWrapped, setShowWrapped] = useState(false)
+  const [showImport, setShowImport] = useState(false)
 
   return (
     <>
@@ -72,6 +74,23 @@ export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrapped
           }}
         >
           + Add manual class
+        </button>
+
+        <button
+          onClick={() => setShowImport(true)}
+          style={{
+            border: '1px solid var(--line)',
+            background: 'var(--panel2)',
+            color: 'var(--ink)',
+            fontFamily: 'inherit',
+            fontWeight: 800,
+            fontSize: '12px',
+            padding: '10px 18px',
+            borderRadius: '999px',
+            cursor: 'pointer',
+          }}
+        >
+          ✉ Import from email
         </button>
 
         {wrappedStats.totalHours >= 10 ? (
@@ -115,6 +134,13 @@ export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrapped
         <ManualClassModal
           onClose={() => setShowManual(false)}
           onSaved={() => { setShowManual(false); window.location.reload() }}
+        />
+      )}
+
+      {showImport && (
+        <EmailImportModal
+          onClose={() => setShowImport(false)}
+          onSaved={() => { setShowImport(false); window.location.reload() }}
         />
       )}
 

@@ -57,7 +57,8 @@ export async function GET(_request: NextRequest) {
       endTime: c.endTime ?? '',
       isManual: true,
       id: c.id,
-      className: '',
+      className: c.className ?? '',
+      source: c.source,
     })),
   ].sort((a, b) => b.date.localeCompare(a.date))
 
