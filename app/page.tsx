@@ -48,6 +48,15 @@ function getUpcomingDates(): DayOption[] {
   })
 }
 
+/**
+ * Saves are weekly slots (the Saved page lists them by weekday), but dated
+ * classes carry their date at the end of the id. Strip it so saving Monday's
+ * 18:00 class keeps it saved every week, and older saves still match.
+ */
+function savedKey(cls: DanceClass): string {
+  return cls.id.replace(/-\d{4}-\d{2}-\d{2}$/, '')
+}
+
 function matchesTimeOfDay(startTime: string, tod: string): boolean {
   if (tod === 'all') return true
   const [h, m] = startTime.split(':').map(Number)
@@ -356,23 +365,24 @@ export default function Home() {
 
   async function handleSave(cls: DanceClass) {
     if (!isSignedIn) { setSigninSheet(true); return }
+    const key = savedKey(cls)
     // Optimistically toggle
     setSavedIds(prev => {
       const next = new Set(prev)
-      if (next.has(cls.id)) next.delete(cls.id); else next.add(cls.id)
+      if (next.has(key)) next.delete(key); else next.add(key)
       return next
     })
     try {
       await fetch('/api/saved', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cls }),
+        body: JSON.stringify({ cls: { ...cls, id: key } }),
       })
     } catch (e) {
       // Revert on failure
       setSavedIds(prev => {
         const next = new Set(prev)
-        if (next.has(cls.id)) next.delete(cls.id); else next.add(cls.id)
+        if (next.has(key)) next.delete(key); else next.add(key)
         return next
       })
       console.error(e)
@@ -548,7 +558,7 @@ export default function Home() {
                 <TimelineRow
                   key={cls.id}
                   cls={cls}
-                  isSaved={savedIds.has(cls.id)}
+                  isSaved={savedIds.has(savedKey(cls))}
                   onOpen={() => setSheet({ cls, date: specificDate })}
                   onSave={handleSave}
                 />

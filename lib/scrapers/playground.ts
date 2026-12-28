@@ -3,13 +3,13 @@
  *
  * Reads the Mindbody "go" widget's embedded class data (see ./mindbody-go.ts)
  * instead of parsing the rendered rows, which broke when the widget's text
- * layout changed. Teachers rotate weekly; the soonest session's teacher is kept.
+ * layout changed.
  *
  * Booking URLs: the widget uses JS-modal booking with no per-class link, so
  * classes link to the Playground schedule page.
  */
 import type { DanceClass } from '@/lib/types'
-import { fetchMindbodySessions, mapLevel, toWeeklyTimetable } from './mindbody-go'
+import { bookableClasses, fetchMindbodySessions, mapLevel } from './mindbody-go'
 import { guessGenre } from './utils'
 
 const STUDIO_NAME = 'Playground London'
@@ -18,7 +18,7 @@ const BOOKING_URL = 'https://playgroundlondon.dance/schedule'
 const WIDGET_ID = '1c4758799ec'
 
 export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]> {
-  const sessions = toWeeklyTimetable(await fetchMindbodySessions(WIDGET_ID))
+  const sessions = bookableClasses(await fetchMindbodySessions(WIDGET_ID))
 
   return sessions.map(s => ({
     studioName: STUDIO_NAME,
@@ -29,6 +29,7 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
     genre: guessGenre(s.name),
     level: mapLevel(s.levelName, s.name),
     dayOfWeek: s.dayOfWeek,
+    classDate: s.date,
     startTime: s.startTime,
     endTime: s.endTime,
     location: '8 Manningtree Street, London E1 1LG',

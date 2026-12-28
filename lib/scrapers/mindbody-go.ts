@@ -6,7 +6,7 @@
  * instances are embedded in the HTML as React Server Component payloads
  * (`self.__next_f.push([1, "..."])`). Each instance is a JSON object starting
  * with `{"id":"cinst_…"` that carries name, staff, level, room, cancellation
- * flag and UTC start/end times. Reading that data is far sturdier than parsing
+ * flag and UTC start/end times. Each session is stored with its real date. Reading that data is far sturdier than parsing
  * the rendered DOM, and needs no browser.
  *
  * Used by Pineapple, Danceworks and Playground.
@@ -115,20 +115,9 @@ export function parseWidgetHtml(html: string): MindbodySession[] {
   return [...byId.values()].sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
 }
 
-/**
- * Collapse dated sessions into a recurring weekly timetable: one entry per
- * class/weekday/time/room, keeping the soonest occurrence. Skips cancelled
- * sessions and multi-week courses.
- */
-export function toWeeklyTimetable(sessions: MindbodySession[]): MindbodySession[] {
-  const seen = new Set<string>()
-  return sessions.filter(s => {
-    if (s.cancelled || s.type !== 'Class') return false
-    const key = `${s.name}|${s.dayOfWeek}|${s.startTime}|${s.room}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+/** Sessions a visitor can actually attend: drops cancelled sessions and multi-week courses. */
+export function bookableClasses(sessions: MindbodySession[]): MindbodySession[] {
+  return sessions.filter(s => !s.cancelled && s.type === 'Class')
 }
 
 /**

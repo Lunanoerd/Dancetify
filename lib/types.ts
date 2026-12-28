@@ -21,7 +21,7 @@ export interface DanceClass {
   genre: Genre
   level: Level
   dayOfWeek: number  // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
-  classDate?: string | null  // "2026-04-07" — only set for one-off events (Ventures); null = recurring
+  classDate?: string | null  // "2026-04-07" — the session's real date; null = repeats every week on dayOfWeek
   startTime: string  // "18:00"
   endTime: string    // "19:30"
   location?: string | null
