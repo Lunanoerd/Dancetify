@@ -42,6 +42,12 @@ export async function runAllScrapers(): Promise<{
       const classes = await fn()
       console.log(`  → ${classes.length} classes found`)
 
+      // An empty result almost always means the site changed or blocked us, not
+      // that the studio has no classes. Fail loudly and keep the existing rows.
+      if (classes.length === 0) {
+        throw new Error('Scraper returned 0 classes; existing rows were kept')
+      }
+
       // Delete all existing records for this studio before inserting fresh data
       // This prevents stale records (e.g. wrong-day classes) from accumulating
       await db.danceClass.deleteMany({ where: { studioName: name } })

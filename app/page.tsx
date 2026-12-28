@@ -30,35 +30,22 @@ const TIME_CHIPS = [
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function getWeekDates() {
-  const today = new Date()
-  const dow = today.getDay()
-  const mondayOffset = dow === 0 ? -6 : 1 - dow
-  const monday = new Date(today)
-  monday.setDate(today.getDate() + mondayOffset)
+type DayOption = { dow: number; label: string; dateLabel: string; iso: string }
 
-  // Mon (1) → Sun (0, shown as 7th slot)
-  const order = [1, 2, 3, 4, 5, 6, 0]
-  return order.map((d, i) => {
-    const date = new Date(monday)
-    date.setDate(monday.getDate() + i)
+/** Today plus the next 6 days, in the visitor's local time. Past days are never offered. */
+function getUpcomingDates(): DayOption[] {
+  const today = new Date()
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
     const dd = String(date.getDate()).padStart(2, '0')
     const mm = String(date.getMonth() + 1).padStart(2, '0')
     return {
-      dow: d,
-      label: DAYS[d],
+      dow: date.getDay(),
+      label: DAYS[date.getDay()],
       dateLabel: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
       iso: `${date.getFullYear()}-${mm}-${dd}`,
     }
   })
-}
-
-const WEEK_DATES = getWeekDates()
-
-function defaultDay() {
-  const d = new Date().getDay()
-  // If Sunday (0), show Monday (1)
-  return d === 0 ? 1 : d
 }
 
 function matchesTimeOfDay(startTime: string, tod: string): boolean {
@@ -287,7 +274,9 @@ function TimelineRow({
 export default function Home() {
   const [classes, setClasses] = useState<DanceClass[]>([])
   const [studios, setStudios] = useState<string[]>([])
-  const [selectedDay, setSelectedDay] = useState<number>(defaultDay)
+  // Dates are computed in the browser after mount, so a pre-rendered page never shows the build day
+  const [days, setDays] = useState<DayOption[]>([])
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [timeOfDay, setTimeOfDay] = useState('all')
   const [filterDim, setFilterDim] = useState<'genre' | 'studio'>('genre')
   const [selectedGenre, setSelectedGenre] = useState('all')
@@ -299,9 +288,9 @@ export default function Home() {
 
   const { isSignedIn } = useUser()
 
-  const fetchClasses = useCallback(async (day: number, studio: string) => {
+  const fetchClasses = useCallback(async (date: string, studio: string) => {
     setLoading(true)
-    const params = new URLSearchParams({ day: String(day) })
+    const params = new URLSearchParams({ date })
     if (studio) params.set('studio', studio)
     try {
       const res = await fetch(`/api/classes?${params}`)
@@ -335,16 +324,34 @@ export default function Home() {
       .catch(console.error)
   }, [isSignedIn])
 
+  // Start the day strip at today, and roll it forward if the tab is left open past midnight
   useEffect(() => {
-    fetchClasses(selectedDay, selectedStudio === 'all' ? '' : selectedStudio)
-  }, [selectedDay, selectedStudio, fetchClasses])
+    const sync = () => {
+      const next = getUpcomingDates()
+      setDays(prev => (prev[0]?.iso === next[0].iso ? prev : next))
+      setSelectedDate(prev => (prev && prev >= next[0].iso ? prev : next[0].iso))
+    }
+    sync()
+    const onVisible = () => { if (document.visibilityState === 'visible') sync() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', sync)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!selectedDate) return
+    fetchClasses(selectedDate, selectedStudio === 'all' ? '' : selectedStudio)
+  }, [selectedDate, selectedStudio, fetchClasses])
 
   const displayed = classes
     .filter(c => matchesTimeOfDay(c.startTime, timeOfDay))
     .filter(c => selectedGenre === 'all' || c.genre === selectedGenre)
     .sort((a, b) => a.startTime.localeCompare(b.startTime))
 
-  const dayInfo = WEEK_DATES.find(d => d.dow === selectedDay)
+  const dayInfo = days.find(d => d.iso === selectedDate)
   const studioChips = ['all', ...studios]
 
   async function handleSave(cls: DanceClass) {
@@ -394,12 +401,12 @@ export default function Home() {
 
           {/* Day pills */}
           <div className="no-scrollbar" style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '12px 0 4px' }}>
-            {WEEK_DATES.map(d => {
-              const active = selectedDay === d.dow
+            {days.map(d => {
+              const active = selectedDate === d.iso
               return (
                 <button
-                  key={d.dow}
-                  onClick={() => setSelectedDay(d.dow)}
+                  key={d.iso}
+                  onClick={() => setSelectedDate(d.iso)}
                   style={{
                     flex: '0 0 auto',
                     border: active ? 'none' : '1px solid var(--line)',
