@@ -10,11 +10,13 @@ import { scrape as scrapeDanceworks } from './danceworks'
 
 type RawClass = Omit<DanceClass, 'id' | 'lastScraped'>
 
-const scrapers: Array<{ name: string; fn: () => Promise<RawClass[]> }> = [
+// allowEmpty: the scraper only returns [] when the site explicitly says nothing is
+// scheduled, so an empty result is trusted. For all others, 0 classes is an error.
+const scrapers: Array<{ name: string; fn: () => Promise<RawClass[]>; allowEmpty?: boolean }> = [
   { name: 'Pineapple Dance Studios', fn: scrapePineapple },
   { name: 'The Manor LDN', fn: scrapeManor },
   { name: 'Base Dance Studios', fn: scrapeBase },
-  { name: 'Ventures Studio', fn: scrapeVentures },
+  { name: 'Ventures Studio', fn: scrapeVentures, allowEmpty: true },
   { name: 'Playground London', fn: scrapePlayground },
   { name: 'XY Studio', fn: scrapeXY },
   { name: 'Danceworks', fn: scrapeDanceworks },
@@ -36,7 +38,7 @@ export async function runAllScrapers(): Promise<{
   const errors: Array<{ studio: string; error: string }> = []
   let added = 0
 
-  for (const { name, fn } of scrapers) {
+  for (const { name, fn, allowEmpty } of scrapers) {
     try {
       console.log(`Scraping ${name}…`)
       const classes = await fn()
@@ -44,7 +46,7 @@ export async function runAllScrapers(): Promise<{
 
       // An empty result almost always means the site changed or blocked us, not
       // that the studio has no classes. Fail loudly and keep the existing rows.
-      if (classes.length === 0) {
+      if (classes.length === 0 && !allowEmpty) {
         throw new Error('Scraper returned 0 classes; existing rows were kept')
       }
 

@@ -33,6 +33,12 @@ function formatTime(isoDate: string): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
+/** Local calendar date ("YYYY-MM-DD"). The scrape runs with TZ=Europe/London. */
+function formatDate(isoDate: string): string {
+  const d = new Date(isoDate)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function addMinutes(isoDate: string, minutes: number): string {
   const d = new Date(new Date(isoDate).getTime() + minutes * 60000)
   const h = d.getHours()
@@ -90,11 +96,11 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
       (captured.establishments || []).map((e: any) => [e.id, e.title])
     )
 
-    // Deduplicate — API returns 2 weeks so recurring classes appear twice
+    // Drop exact duplicates (same class, room, date and time) from overlapping API pages
     const seen = new Set<string>()
     const uniqueOffers = captured.offers.filter((offer: any) => {
       if (offer.manager_only) return false
-      const key = `${offer.activity_name}-${offer.establishment}-${new Date(offer.date_start).getDay()}-${formatTime(offer.date_start)}`
+      const key = `${offer.activity_name}-${offer.establishment}-${formatDate(offer.date_start)}-${formatTime(offer.date_start)}`
       if (seen.has(key)) return false
       seen.add(key)
       return true
@@ -123,6 +129,7 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
           genre: guessGenre(className) as Genre,
           level,
           dayOfWeek,
+          classDate: formatDate(offer.date_start),
           startTime: formatTime(offer.date_start),
           endTime: addMinutes(offer.date_start, offer.duration_minute),
           location: roomName

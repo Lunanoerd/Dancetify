@@ -10,7 +10,7 @@
  * often a cover, so the regular teacher from the name is preferred.
  */
 import type { DanceClass } from '@/lib/types'
-import { fetchMindbodySessions, mapLevel, toWeeklyTimetable } from './mindbody-go'
+import { bookableClasses, fetchMindbodySessions, mapLevel } from './mindbody-go'
 import { guessGenre } from './utils'
 
 const STUDIO_NAME = 'Danceworks'
@@ -20,7 +20,7 @@ const WIDGET_ID = '23280703cf'
 const LOCATION = '16 Balderton St, London W1K 6TN'
 
 export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]> {
-  const sessions = toWeeklyTimetable(await fetchMindbodySessions(WIDGET_ID))
+  const sessions = bookableClasses(await fetchMindbodySessions(WIDGET_ID))
 
   return sessions.map(s => {
     const { className, teacher, levelCode, price } = parseName(s.name)
@@ -33,6 +33,7 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
       genre: guessGenre(className),
       level: mapLevel(s.levelName || levelCode, className),
       dayOfWeek: s.dayOfWeek,
+      classDate: s.date,
       startTime: s.startTime,
       endTime: s.endTime,
       location: LOCATION,

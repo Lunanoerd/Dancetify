@@ -22,6 +22,15 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
   try {
     await page.goto(TIMETABLE_URL, { waitUntil: 'load', timeout: 45000 })
     await page.waitForTimeout(4000)
+
+    // Bookwhen says "No events" when nothing is scheduled (e.g. holiday closures).
+    // That is a real empty timetable, not a broken scraper.
+    const hasEvents = await page.locator('tr.clickable').count()
+    if (hasEvents === 0 && await page.getByText(/^\s*No events\s*$/i).count() > 0) {
+      await browser.close()
+      return []
+    }
+
     await page.waitForSelector('tr.clickable', { timeout: 15000 })
 
     const raw = await page.evaluate(() => {
@@ -47,15 +56,15 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
 
         if (!row.classList.contains('clickable')) return
 
-        // Format: "D Day HH:mmpm BST TITLE" or "HH:mmpm BST TITLE"
+        // Format: "D Day HH:mmpm BST TITLE" or "HH:mmpm GMT TITLE"
         // Strip "In basket" suffix
         const clean = text.replace(/In basket\s*$/i, '').trim()
 
-        // Extract time — looks like "5:30pm BST" or "7pm BST"
-        const timeMatch = clean.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm))\s*BST/i)
+        // Extract time — "5:30pm BST" in summer, "7pm GMT" in winter
+        const timeMatch = clean.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm))\s*(?:BST|GMT)/i)
         const timeRaw = timeMatch?.[1] || ''
 
-        // Title is everything after the time+BST
+        // Title is everything after the time and timezone
         const titleStart = clean.indexOf(timeMatch?.[0] || '') + (timeMatch?.[0]?.length || 0)
         const title = clean.slice(titleStart).trim()
 

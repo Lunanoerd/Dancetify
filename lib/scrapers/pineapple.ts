@@ -12,7 +12,7 @@
  * an auth-gated Mindbody sign-in), so classes link to the timetable page.
  */
 import type { DanceClass } from '@/lib/types'
-import { fetchMindbodySessions, mapLevel, toWeeklyTimetable } from './mindbody-go'
+import { bookableClasses, fetchMindbodySessions, mapLevel } from './mindbody-go'
 import { guessGenre } from './utils'
 
 const STUDIO_NAME = 'Pineapple Dance Studios'
@@ -22,7 +22,7 @@ const WIDGET_ID = '4a348745cf'
 const LOCATION = '7 Langley St, Covent Garden, London WC2H 9JA'
 
 export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]> {
-  const sessions = toWeeklyTimetable(await fetchMindbodySessions(WIDGET_ID))
+  const sessions = bookableClasses(await fetchMindbodySessions(WIDGET_ID))
 
   return sessions.map(s => {
     const { className, teacherFromName, price } = parseName(s.name)
@@ -38,6 +38,7 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
       genre: guessGenre(className),
       level: mapLevel(s.levelName, className),
       dayOfWeek: s.dayOfWeek,
+      classDate: s.date,
       startTime: s.startTime,
       endTime: s.endTime,
       location: LOCATION,

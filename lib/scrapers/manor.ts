@@ -1,7 +1,8 @@
 /**
  * The Manor LDN scraper
  * Uses the Lemonbar API directly — no browser needed.
- * Fetches 14 days and deduplicates by class+dayOfWeek+startTime to get the recurring schedule.
+ * Fetches the next 14 days and stores each session with its real date, so holiday
+ * closures and one-off pop-ups show on the right day.
  */
 import type { DanceClass, Genre, Level } from '@/lib/types'
 import { guessGenre, guessLevel } from './utils'
@@ -33,7 +34,7 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
   const allClasses: Omit<DanceClass, 'id' | 'lastScraped'>[] = []
   const seenKeys = new Set<string>()
 
-  // Fetch 14 days to cover a full 2-week recurring schedule
+  // Fetch 14 days so the site's 7-day view is always covered between daily scrapes
   for (let offset = 0; offset < 14; offset++) {
     const date = isoDate(offset)
     const url = `${API_BASE}?dates=%5B%22${date}%22%5D&location_id=1`
@@ -60,7 +61,7 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
       const price = parseFloat(s.retail_price) > 0 ? `£${parseFloat(s.retail_price).toFixed(0)}` : null
       const level: Level = LEVEL_MAP[s.skill_level_id] ?? guessLevel(className)
 
-      const key = `${dayOfWeek}-${className}-${startTime}`
+      const key = `${date}-${className}-${startTime}`
       if (seenKeys.has(key)) continue
       seenKeys.add(key)
 
@@ -73,6 +74,7 @@ export async function scrape(): Promise<Omit<DanceClass, 'id' | 'lastScraped'>[]
         genre: guessGenre(className) as Genre,
         level,
         dayOfWeek,
+        classDate: date,
         startTime,
         endTime,
         location: 'Clifton House, Clifton Terrace, Finsbury Park, London N4 3JP',

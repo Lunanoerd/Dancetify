@@ -2,7 +2,8 @@ name: Scrape studio timetables
 
 on:
   schedule:
-    - cron: '0 3 * * 1' # Mondays 03:00 UTC
+    # Daily: classes are stored with real dates, and the site shows today + 6 days
+    - cron: '0 3 * * *' # 03:00 UTC every day
   workflow_dispatch: # "Run workflow" button in the Actions tab
 
 concurrency:
@@ -35,6 +36,8 @@ jobs:
         env:
           # Set only here: NODE_ENV=production during npm ci would skip devDependencies (tsx)
           NODE_ENV: production
+          # Scrapers read dates and times in local time, as they did on a London laptop
+          TZ: Europe/London
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
