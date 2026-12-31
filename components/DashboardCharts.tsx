@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { WeeklyChart } from './charts/WeeklyChart'
 import { GenreDonut } from './charts/GenreDonut'
 import { StudioBar } from './charts/StudioBar'
@@ -73,6 +74,24 @@ export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrapped
         >
           + Add manual class
         </button>
+
+        {/* Standalone report from booking emails; separate from this page's data */}
+        <Link
+          href="/wrapped"
+          style={{
+            border: '1px solid var(--line)',
+            background: 'var(--panel2)',
+            color: 'var(--ink)',
+            fontFamily: 'inherit',
+            fontWeight: 800,
+            fontSize: '12px',
+            padding: '10px 18px',
+            borderRadius: '999px',
+            textDecoration: 'none',
+          }}
+        >
+          ✉ Wrapped from your inbox
+        </Link>
 
         {wrappedStats.totalHours >= 10 ? (
           <button
