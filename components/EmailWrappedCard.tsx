@@ -6,12 +6,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
 import { GENRE_SHORT, type EmailReport, type Ranked } from '@/lib/email-import/report'
-import { BURGUNDY as B } from './burgundy'
+import { BURGUNDY as B, loadFloorTexture, paintFloor } from './burgundy'
 
 const W = 1080
 const H = 1920
 const INNER = W - 72 * 2   // card width inside its padding
 const COUNT_W = 250        // room kept for "19 classes"
+const TILE = 720           // texture tile size on the card
+const ANGLE = 164          // gradient angle on the card
 
 /** Shrinks a line of Unbounded text so it fits beside its count on one line. */
 function fit(text: string, size: number): number {
@@ -52,7 +54,6 @@ function Card({ report, year }: { report: EmailReport; year: string }) {
       style={{
         width: W, height: H, boxSizing: 'border-box', padding: '120px 72px 104px', overflow: 'hidden',
         display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-        ...B.floor(720, 164),
         fontFamily: B.body, fontWeight: 600, fontSize: 40, lineHeight: 1.2, color: B.cream,
       }}
     >
@@ -126,8 +127,24 @@ export function EmailWrappedCard({ report, year, onClose }: { report: EmailRepor
 
   async function render(): Promise<string | null> {
     if (!cardRef.current) return null
-    // Exported at its real size, 1080×1920, whatever size it shows on screen
-    return toPng(cardRef.current, { width: W, height: H, pixelRatio: 1, cacheBust: true })
+    // Exported at its real size, 1080×1920, whatever size it shows on screen.
+    // The floor is painted straight onto a canvas and only the text and logo go
+    // through html-to-image, because phones drop the big texture background.
+    const [texture, content] = await Promise.all([
+      loadFloorTexture(),
+      toPng(cardRef.current, { width: W, height: H, pixelRatio: 1, style: { background: 'none' } }),
+    ])
+    const layer = new Image()
+    layer.src = content
+    await layer.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = W
+    canvas.height = H
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return content
+    paintFloor(ctx, W, H, texture, TILE, ANGLE)
+    ctx.drawImage(layer, 0, 0, W, H)
+    return canvas.toDataURL('image/png')
   }
 
   async function download() {
@@ -176,7 +193,7 @@ export function EmailWrappedCard({ report, year, onClose }: { report: EmailRepor
     >
       <div onClick={e => e.stopPropagation()} style={{ width: W * scale, height: H * scale, flex: 'none', borderRadius: 18, overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,.45)' }}>
         <div style={{ width: W, height: H, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-          <div ref={cardRef}><Card report={report} year={year} /></div>
+          <div ref={cardRef} style={{ width: W, height: H, ...B.floor(TILE, ANGLE) }}><Card report={report} year={year} /></div>
         </div>
       </div>
       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
