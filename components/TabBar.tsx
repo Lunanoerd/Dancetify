@@ -33,7 +33,7 @@ const TABS = [
     ),
   },
   {
-    href: '/email-wrapped',
+    href: '/wrapped',
     label: 'Wrapped',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" width="23" height="23">

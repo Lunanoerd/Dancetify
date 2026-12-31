@@ -1,5 +1,5 @@
 // Shows what the email parser extracts from real booking emails.
-// 1. On /email-wrapped (running locally), import your emails and click
+// 1. On /wrapped (running locally), import your emails and click
 //    "Download email samples (local testing only)".
 // 2. Run: npx tsx scripts/check-email-samples.ts ~/Downloads/dancetify-email-samples.json
 //    Add --text to also print the start of each email as the parser sees it.

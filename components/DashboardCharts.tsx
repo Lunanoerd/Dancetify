@@ -77,7 +77,7 @@ export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrapped
 
         {/* Standalone report from booking emails; separate from this page's data */}
         <Link
-          href="/email-wrapped"
+          href="/wrapped"
           style={{
             border: '1px solid var(--line)',
             background: 'var(--panel2)',
