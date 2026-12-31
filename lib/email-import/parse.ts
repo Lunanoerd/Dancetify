@@ -4,6 +4,25 @@
 
 import type { Genre } from '@/lib/types'
 
+/**
+ * Wrapped's own genres: the timetable's, with Ballet and Contemporary as two.
+ * (The timetable still groups them as 'Ballet/Contemporary'.)
+ */
+export type WrappedGenre = Exclude<Genre, 'Ballet/Contemporary'> | 'Ballet' | 'Contemporary'
+
+export const WRAPPED_GENRES: WrappedGenre[] = [
+  'Hip-hop/Street',
+  'Ballet',
+  'Contemporary',
+  'K-pop',
+  'Jazz Funk/Commercial',
+  'Jazz/Musical Theatre',
+  'Heels',
+  'Afro',
+  'Latin/Salsa/Reggaeton',
+  'Other',
+]
+
 export interface RawEmail {
   id: string
   from: string      // "Pineapple Dance Studios <noreply@pineapple.uk.com>"
@@ -17,7 +36,7 @@ export interface ImportedClass {
   studioName: string
   className: string
   instructor: string
-  genre: Genre
+  genre: WrappedGenre
   classDate: string        // "YYYY-MM-DD"
   startTime: string | null // "18:00"
   endTime: string | null   // "19:30"
@@ -56,14 +75,16 @@ export const SEARCH_KEYWORDS = [
   'you are booked', 'reservation confirmed', 'class confirmation', 'see you in class',
 ]
 
-const GENRE_KEYWORDS: [Genre, RegExp][] = [
+const GENRE_KEYWORDS: [WrappedGenre, RegExp][] = [
   ['Heels',                 /\bheels?\b|stiletto/i],
   ['K-pop',                 /k-?pop/i],
   ['Afro',                  /\bafro|amapiano|dancehall|azonto/i],
   ['Latin/Salsa/Reggaeton', /salsa|bachata|reggaeton|latin|kizomba|tango|zouk/i],
   ['Jazz Funk/Commercial',  /jazz\s*-?\s*funk|commercial|choreo(graphy)?\b/i],
   ['Jazz/Musical Theatre',  /musical\s*theatre|\bjazz\b|tap\b|broadway/i],
-  ['Ballet/Contemporary',   /ballet|contemporary|lyrical|barre|pointe/i],
+  // Before Ballet, so "Contemporary Ballet" counts as Contemporary
+  ['Contemporary',          /contemporary|\bcontemp\b|lyrical|\bmodern\b/i],
+  ['Ballet',                /ballet|barre|pointe/i],
   ['Hip-hop/Street',        /hip\s*-?\s*hop|street|breaking|popping|locking|krump|house|waacking|vogue|dancehall/i],
 ]
 
@@ -75,7 +96,7 @@ const CANCEL_RE = /cancel+ed|cancel+ation/i
 
 // For studios we don't recognise, the email must clearly be about a dance
 // class — otherwise restaurant, hotel and theatre bookings would slip in.
-const DANCE_RE = /\bdanc(e|es|er|ers|ing)\b|choreo|\bheels\b|hip\s*-?\s*hop|\bballet\b|k-?pop|jazz\s*-?\s*funk|salsa|bachata|kizomba|reggaeton|dancehall|amapiano|\b(waacking|krump|popping|locking|breaking|vogue)\b/i
+const DANCE_RE = /\bdanc(e|es|er|ers|ing)\b|choreo|\bheels\b|hip\s*-?\s*hop|\bballet\b|\bcontemporary\b|\blyrical\b|k-?pop|jazz\s*-?\s*funk|salsa|bachata|kizomba|reggaeton|dancehall|amapiano|\b(waacking|krump|popping|locking|breaking|vogue)\b/i
 const CLASS_RE = /\bclass(es)?\b|\bworkshop\b|\blesson\b|\bcourse\b|\bdrop-?in\b|\bintensive\b/i
 
 const MONTHS: Record<string, number> = {
@@ -365,7 +386,7 @@ function addMinutes(time: string, minutes: number): string {
   return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`
 }
 
-export function guessGenre(...texts: string[]): Genre {
+export function guessGenre(...texts: string[]): WrappedGenre {
   const t = texts.join(' ')
   for (const [genre, re] of GENRE_KEYWORDS) if (re.test(t)) return genre
   return 'Other'

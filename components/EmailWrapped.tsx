@@ -7,10 +7,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { isStudioEmail, parseBookingEmail, parseBookingEmails, type ImportedClass, type RawEmail } from '@/lib/email-import/parse'
+import { guessGenre, isStudioEmail, parseBookingEmail, parseBookingEmails, WRAPPED_GENRES, type ImportedClass, type RawEmail, type WrappedGenre } from '@/lib/email-import/parse'
 import { fetchBookingEmails, isProviderConfigured, preloadProviders, type Provider } from '@/lib/email-import/providers'
 import { buildReport, GENRE_SHORT, type Ranked } from '@/lib/email-import/report'
-import { GENRES, type Genre } from '@/lib/types'
 import { MonthlyChart } from './charts/MonthlyChart'
 import { Divider, EmailWrappedCard, Sparkle } from './EmailWrappedCard'
 import { BURGUNDY as B } from './burgundy'
@@ -106,7 +105,10 @@ export function EmailWrapped() {
   useEffect(() => {
     const saved = readSaved()
     if (!saved) return
-    setFound(saved.found)
+    // Kept from before Ballet and Contemporary were split
+    setFound(saved.found.map(c => ((c.genre as string) === 'Ballet/Contemporary'
+      ? { ...c, genre: guessGenre(c.className) === 'Contemporary' ? 'Contemporary' : 'Ballet' }
+      : c)))
     setSelected(new Set(saved.selected))
     setUpcoming(saved.upcoming ?? 0)
     setStep(saved.step)
@@ -157,7 +159,7 @@ export function EmailWrapped() {
     })
   }
 
-  function setGenre(id: string, genre: Genre) {
+  function setGenre(id: string, genre: WrappedGenre) {
     setFound(f => f.map(c => (c.emailId === id ? { ...c, genre } : c)))
   }
 
@@ -392,19 +394,19 @@ function Point({ children }: { children: React.ReactNode }) {
   )
 }
 
-function GenrePicker({ value, onChange, label }: { value: Genre; onChange: (g: Genre) => void; label: string }) {
+function GenrePicker({ value, onChange, label }: { value: WrappedGenre; onChange: (g: WrappedGenre) => void; label: string }) {
   return (
     <span style={{ position: 'relative', display: 'inline-flex' }}>
       <select
         aria-label={label}
         value={value}
-        onChange={e => onChange(e.target.value as Genre)}
+        onChange={e => onChange(e.target.value as WrappedGenre)}
         style={{
           height: 34, padding: '0 30px 0 14px', border: `1px solid ${B.gold}`, borderRadius: 17, background: 'transparent',
           color: B.gold, fontFamily: 'inherit', fontWeight: 700, fontSize: 14, appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer',
         }}
       >
-        {GENRES.map(g => <option key={g} value={g}>{GENRE_SHORT[g] ?? g}</option>)}
+        {WRAPPED_GENRES.map(g => <option key={g} value={g}>{GENRE_SHORT[g] ?? g}</option>)}
       </select>
       <svg aria-hidden="true" width="10" height="7" viewBox="0 0 12 8" fill="none" stroke={B.gold} strokeWidth="2" style={{ position: 'absolute', right: 12, top: 14, pointerEvents: 'none' }}>
         <path d="M1 1l5 5 5-5" />

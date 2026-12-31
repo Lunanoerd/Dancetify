@@ -62,6 +62,8 @@ function top3(counts: Record<string, number>): Ranked[] {
 /** Short genre names, as on the timetable: "Jazz Funk/Commercial" → "Commercial". */
 export const GENRE_SHORT: Record<string, string> = {
   'Hip-hop/Street': 'Hip-hop',
+  'Ballet': 'Ballet',
+  'Contemporary': 'Contemporary',
   'Ballet/Contemporary': 'Ballet',
   'K-pop': 'K-pop',
   'Jazz Funk/Commercial': 'Commercial',
