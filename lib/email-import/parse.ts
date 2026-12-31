@@ -56,6 +56,9 @@ const KNOWN_STUDIOS: { name: string; patterns: RegExp[] }[] = [
   { name: 'Studio 68',               patterns: [/studio\s*68/i] },
 ]
 
+/** Names of the studios Dancetify lists, for suggestions when adding a class by hand. */
+export const STUDIO_NAMES = KNOWN_STUDIOS.map(s => s.name)
+
 // Studio names used in the mailbox search (rule of thumb from studio owners' emails).
 export const STUDIO_SEARCH_TERMS = [
   'manor', 'mvmt', 'playground', 'pineapple', 'dancetalk', 'studio 68',

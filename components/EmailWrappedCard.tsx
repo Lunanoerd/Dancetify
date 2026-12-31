@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
 import { GENRE_SHORT, type EmailReport, type Ranked } from '@/lib/email-import/report'
 import { BURGUNDY as B, loadFloorTexture, paintFloor } from './burgundy'
+import { HALO_CARD } from './reveal'
 
 const W = 1080
 const H = 1920
@@ -47,7 +48,7 @@ function RankList({ title, items, sizes, label }: { title: string; items: Ranked
 
 function Card({ report, year }: { report: EmailReport; year: string }) {
   const stat = (n: number) => (
-    <dd style={{ margin: '0 0 0 -10px', fontFamily: B.display, fontSize: n >= 1000 ? 170 : 236, fontWeight: 600, lineHeight: 0.76, letterSpacing: '-.05em', color: B.gold }}>{n}</dd>
+    <dd style={{ margin: '0 0 0 -10px', fontFamily: B.display, fontSize: n >= 1000 ? 170 : 236, fontWeight: 600, lineHeight: 0.76, letterSpacing: '-.05em', color: B.gold, textShadow: HALO_CARD }}>{n}</dd>
   )
   return (
     <main
@@ -81,7 +82,7 @@ function Card({ report, year }: { report: EmailReport; year: string }) {
       <RankList title="Top 3 instructors" items={report.topInstructors} sizes={[56, 48, 40]} />
 
       <p style={{ margin: 0, alignSelf: 'center', padding: '22px 48px 24px', border: `2px solid ${B.cream}`, borderRadius: 50, fontWeight: 700, fontSize: 40, lineHeight: 1.1 }}>
-        Make yours at dancetify.com
+        Make yours at dancetify.com/wrapped
       </p>
     </main>
   )
