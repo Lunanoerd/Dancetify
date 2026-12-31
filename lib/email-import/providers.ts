@@ -4,6 +4,7 @@
 // the access token stays in memory, emails are fetched straight from
 // Google / Microsoft, parsed locally, and never sent to Dancetify's server.
 
+import type { IPublicClientApplication } from '@azure/msal-browser'
 import { BOOKING_SENDERS, SEARCH_KEYWORDS, STUDIO_SEARCH_TERMS, htmlToText, type RawEmail } from './parse'
 
 const MAX_EMAILS = 500
@@ -19,6 +20,18 @@ export function isProviderConfigured(p: Provider): boolean {
 }
 
 type Progress = (msg: string) => void
+
+const POPUP_BLOCKED = 'Your browser blocked the sign-in window. Allow pop-ups for Dancetify and try again.'
+
+/**
+ * Loads the Google and Microsoft sign-in code ahead of time. Call this when the
+ * import dialog opens: browsers (Safari especially) block a sign-in popup that
+ * opens only after a slow download that started on the click.
+ */
+export function preloadProviders(): void {
+  if (isProviderConfigured('gmail')) loadGoogleScript().catch(() => {})
+  if (isProviderConfigured('outlook')) getMsal().catch(() => {})
+}
 
 // ─── Gmail ──────────────────────────────────────────────────────────────────
 
@@ -38,16 +51,23 @@ declare global {
   interface Window { google?: { accounts: { oauth2: GoogleOAuth2 } } }
 }
 
+let googleScript: Promise<void> | null = null
+
 function loadGoogleScript(): Promise<void> {
   if (window.google?.accounts?.oauth2) return Promise.resolve()
-  return new Promise((resolve, reject) => {
+  googleScript ??= new Promise<void>((resolve, reject) => {
     const s = document.createElement('script')
     s.src = 'https://accounts.google.com/gsi/client'
     s.async = true
     s.onload = () => resolve()
-    s.onerror = () => reject(new Error('Could not load Google sign-in'))
+    s.onerror = () => {
+      s.remove()
+      googleScript = null // allow a retry
+      reject(new Error('Could not load Google sign-in'))
+    }
     document.head.appendChild(s)
   })
+  return googleScript
 }
 
 async function getGoogleToken(): Promise<string> {
@@ -57,7 +77,11 @@ async function getGoogleToken(): Promise<string> {
       client_id: GOOGLE_CLIENT_ID,
       scope: GMAIL_SCOPE,
       callback: r => (r.access_token ? resolve(r.access_token) : reject(new Error(r.error ?? 'Google sign-in failed'))),
-      error_callback: e => reject(new Error(e.type === 'popup_closed' ? 'Sign-in window was closed' : 'Google sign-in failed')),
+      error_callback: e => reject(new Error(
+        e.type === 'popup_closed' ? 'Sign-in window was closed'
+          : e.type === 'popup_failed_to_open' ? POPUP_BLOCKED
+            : 'Google sign-in failed',
+      )),
     })
     client.requestAccessToken()
   })
@@ -150,20 +174,39 @@ async function fetchGmail(onProgress: Progress): Promise<RawEmail[]> {
 
 // ─── Outlook / Hotmail (Microsoft Graph) ────────────────────────────────────
 
+let msalClient: Promise<IPublicClientApplication> | null = null
+
+function getMsal(): Promise<IPublicClientApplication> {
+  msalClient ??= import('@azure/msal-browser')
+    .then(({ createStandardPublicClientApplication }) => createStandardPublicClientApplication({
+      auth: {
+        clientId: MICROSOFT_CLIENT_ID,
+        authority: 'https://login.microsoftonline.com/common',
+        redirectUri: `${window.location.origin}/auth/outlook-redirect`,
+      },
+      cache: { cacheLocation: 'sessionStorage' },
+    }))
+    .catch(e => {
+      msalClient = null // allow a retry
+      throw e
+    })
+  return msalClient
+}
+
 async function getMicrosoftToken(): Promise<string> {
-  const { createStandardPublicClientApplication } = await import('@azure/msal-browser')
-  const msal = await createStandardPublicClientApplication({
-    auth: {
-      clientId: MICROSOFT_CLIENT_ID,
-      authority: 'https://login.microsoftonline.com/common',
-      redirectUri: `${window.location.origin}/auth/outlook-redirect`,
-    },
-    cache: { cacheLocation: 'sessionStorage' },
-  })
-  const result = await msal.acquireTokenPopup({ scopes: ['Mail.Read'], prompt: 'select_account' })
-  // Forget the account locally once we have the one-off token.
-  await msal.clearCache().catch(() => {})
-  return result.accessToken
+  const msal = await getMsal()
+  try {
+    const result = await msal.acquireTokenPopup({ scopes: ['Mail.Read'], prompt: 'select_account' })
+    return result.accessToken
+  } catch (e) {
+    const code = (e as { errorCode?: string }).errorCode
+    if (code === 'user_cancelled') throw new Error('Sign-in window was closed')
+    if (code === 'popup_window_error' || code === 'empty_window_error') throw new Error(POPUP_BLOCKED)
+    throw new Error('Microsoft sign-in failed')
+  } finally {
+    // Forget the account locally once we have the one-off token.
+    await msal.clearCache().catch(() => {})
+  }
 }
 
 interface GraphMessage {
@@ -196,7 +239,9 @@ async function fetchOutlook(onProgress: Progress): Promise<RawEmail[]> {
       `&$select=id,subject,from,receivedDateTime,body&$top=50`
     while (url && byId.size < MAX_EMAILS) {
       const res: Response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Prefer: 'outlook.body-content-type="text"' },
+        // Ask for the original HTML body: Outlook's own text conversion can flatten
+        // "Date: … Class Name: …" lines together. htmlToText keeps the layout.
+        headers: { Authorization: `Bearer ${token}`, Prefer: 'outlook.body-content-type="html"' },
       })
       if (!res.ok) throw new Error(`Outlook request failed (${res.status})`)
       const page: { value: GraphMessage[]; '@odata.nextLink'?: string } = await res.json()
@@ -209,7 +254,7 @@ async function fetchOutlook(onProgress: Progress): Promise<RawEmail[]> {
           from: `${name} <${addr}>`,
           subject: m.subject ?? '',
           date: m.receivedDateTime,
-          text: m.body?.contentType === 'html' ? htmlToText(m.body.content) : (m.body?.content ?? ''),
+          text: m.body?.contentType?.toLowerCase() === 'html' ? htmlToText(m.body.content) : (m.body?.content ?? ''),
         })
       }
       url = page['@odata.nextLink'] ?? null

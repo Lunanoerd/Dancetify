@@ -49,12 +49,12 @@ export default async function DashboardPage() {
     ...attended.map(c => ({
       date: c.classDate, genre: c.genre, studio: c.studioName,
       instructor: c.instructor, startTime: c.startTime, endTime: c.endTime,
-      isManual: false, id: c.id, className: c.className, source: 'booked',
+      isManual: false, id: c.id, className: c.className,
     })),
     ...manual.map(c => ({
       date: c.classDate, genre: c.genre, studio: c.studioName,
       instructor: c.instructor, startTime: c.startTime ?? '', endTime: c.endTime ?? '',
-      isManual: true, id: c.id, className: c.className ?? '', source: c.source,
+      isManual: true, id: c.id, className: '',
     })),
   ].sort((a, b) => b.date.localeCompare(a.date))
 
@@ -245,12 +245,11 @@ export default async function DashboardPage() {
                 </span>
                 {c.isManual && (
                   <span style={{
-                    fontWeight: 800, fontSize: '9.5px',
-                    color: c.source === 'email' ? '#1FAFCF' : '#F7B731',
-                    border: `1px solid ${c.source === 'email' ? '#1FAFCF' : '#F7B731'}`, padding: '3px 8px',
+                    fontWeight: 800, fontSize: '9.5px', color: '#F7B731',
+                    border: '1px solid #F7B731', padding: '3px 8px',
                     borderRadius: '999px', letterSpacing: '.4px',
                   }}>
-                    {c.source === 'email' ? 'Email' : 'Manual'}
+                    Manual
                   </span>
                 )}
               </div>

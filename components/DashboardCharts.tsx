@@ -1,12 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { WeeklyChart } from './charts/WeeklyChart'
 import { GenreDonut } from './charts/GenreDonut'
 import { StudioBar } from './charts/StudioBar'
 import { ManualClassModal } from './ManualClassModal'
 import { WrappedCard } from './WrappedCard'
-import { EmailImportModal } from './EmailImportModal'
 
 interface Props {
   weekCounts: Record<string, number>
@@ -35,7 +35,6 @@ const sectionH: React.CSSProperties = {
 export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrappedStats, genreColors }: Props) {
   const [showManual, setShowManual] = useState(false)
   const [showWrapped, setShowWrapped] = useState(false)
-  const [showImport, setShowImport] = useState(false)
 
   return (
     <>
@@ -76,8 +75,9 @@ export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrapped
           + Add manual class
         </button>
 
-        <button
-          onClick={() => setShowImport(true)}
+        {/* Standalone report from booking emails; separate from this page's data */}
+        <Link
+          href="/email-wrapped"
           style={{
             border: '1px solid var(--line)',
             background: 'var(--panel2)',
@@ -87,11 +87,11 @@ export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrapped
             fontSize: '12px',
             padding: '10px 18px',
             borderRadius: '999px',
-            cursor: 'pointer',
+            textDecoration: 'none',
           }}
         >
-          ✉ Import from email
-        </button>
+          ✉ Wrapped from your inbox
+        </Link>
 
         {wrappedStats.totalHours >= 10 ? (
           <button
@@ -134,13 +134,6 @@ export function DashboardCharts({ weekCounts, genreCounts, studioCounts, wrapped
         <ManualClassModal
           onClose={() => setShowManual(false)}
           onSaved={() => { setShowManual(false); window.location.reload() }}
-        />
-      )}
-
-      {showImport && (
-        <EmailImportModal
-          onClose={() => setShowImport(false)}
-          onSaved={() => { setShowImport(false); window.location.reload() }}
         />
       )}
 

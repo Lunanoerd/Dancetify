@@ -32,6 +32,16 @@ const TABS = [
       </svg>
     ),
   },
+  {
+    href: '/email-wrapped',
+    label: 'Wrapped',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" width="23" height="23">
+        <path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z" />
+        <path d="M18.5 15v5M16 17.5h5" strokeLinecap="round" />
+      </svg>
+    ),
+  },
 ]
 
 export function TabBar() {

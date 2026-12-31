@@ -42,3 +42,6 @@ next-env.d.ts
 
 /app/generated/prisma
 dev.db
+
+# email samples exported for local parser testing (contain real emails)
+dancetify-email-samples*.json
