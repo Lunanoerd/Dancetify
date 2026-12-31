@@ -19,6 +19,11 @@ type Step = 'choose' | 'loading' | 'review' | 'report' | 'error'
 
 const IS_DEV = process.env.NODE_ENV === 'development'
 
+// Gmail stays invite-only until Google verifies the app: only accounts added
+// as test users in Google Cloud can sign in. People ask for access here.
+const GMAIL_ACCESS_EMAIL = 'hello@dancetify.com'
+const GMAIL_ACCESS_HREF = `mailto:${GMAIL_ACCESS_EMAIL}?subject=${encodeURIComponent('Gmail access for Dancetify Wrapped')}&body=${encodeURIComponent('Hi! Please add my Gmail address to Dancetify Wrapped: ')}`
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const monthName = (ym: string) => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`
 
@@ -67,6 +72,7 @@ export function EmailWrapped() {
   const [step, setStep] = useState<Step>('choose')
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
+  const [failedProvider, setFailedProvider] = useState<Provider | null>(null)
   const [found, setFound] = useState<ImportedClass[]>([])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [upcoming, setUpcoming] = useState(0)
@@ -84,6 +90,7 @@ export function EmailWrapped() {
   async function connect(provider: Provider) {
     setStep('loading')
     setError('')
+    setFailedProvider(null)
     setProgress('Waiting for you to sign in…')
     try {
       const emails = await fetchBookingEmails(provider, setProgress)
@@ -99,6 +106,7 @@ export function EmailWrapped() {
       setStep('review')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong')
+      setFailedProvider(provider)
       setStep('error')
     }
   }
@@ -172,13 +180,14 @@ export function EmailWrapped() {
               Connect your email and we&apos;ll turn a year of dance class bookings into your Wrapped.
             </p>
             <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <button type="button" style={{ ...goldPill, opacity: gmailReady ? 1 : 0.45, cursor: gmailReady ? 'pointer' : 'not-allowed' }} disabled={!gmailReady} onClick={() => connect('gmail')}>
-                {gmailReady ? <>Connect Gmail <Chevron /></> : 'Gmail · coming soon'}
-              </button>
               <button type="button" style={{ ...goldPill, opacity: outlookReady ? 1 : 0.45, cursor: outlookReady ? 'pointer' : 'not-allowed' }} disabled={!outlookReady} onClick={() => connect('outlook')}>
                 {outlookReady ? <>Connect Outlook / Hotmail <Chevron /></> : 'Outlook · coming soon'}
               </button>
+              <button type="button" style={{ ...outlinePill, opacity: gmailReady ? 1 : 0.45, cursor: gmailReady ? 'pointer' : 'not-allowed' }} disabled={!gmailReady} onClick={() => connect('gmail')}>
+                {gmailReady ? <>Connect Gmail · invite only <Chevron /></> : 'Gmail · coming soon'}
+              </button>
             </div>
+            {gmailReady && <GmailAccessNote />}
             {!gmailReady && !outlookReady && (
               <p style={{ margin: '14px 0 0', fontSize: 14 }}>Email import isn&apos;t set up yet.</p>
             )}
@@ -307,6 +316,13 @@ export function EmailWrapped() {
         {step === 'error' && (
           <section role="alert" style={{ marginTop: 40, textAlign: 'center' }}>
             <p style={{ margin: '0 0 22px', fontWeight: 700, fontSize: 18, textWrap: 'balance' }}>{error}</p>
+            {failedProvider === 'gmail' && (
+              <p style={{ margin: '-6px auto 22px', maxWidth: 340, fontSize: 15, textWrap: 'balance' }}>
+                If Google said access is blocked, your Gmail isn&apos;t on the invite list yet.{' '}
+                <a href={GMAIL_ACCESS_HREF} style={{ color: B.gold, fontWeight: 700 }}>Ask for access</a>{' '}
+                and we&apos;ll add you, or use Outlook / Hotmail.
+              </p>
+            )}
             <button type="button" style={goldPill} onClick={() => setStep('choose')}>Try again <Chevron /></button>
           </section>
         )}
@@ -316,6 +332,16 @@ export function EmailWrapped() {
         <EmailWrappedCard report={report} year={yearLabel(report.firstDate, report.lastDate)} onClose={() => setShowCard(false)} />
       )}
     </div>
+  )
+}
+
+function GmailAccessNote() {
+  return (
+    <p style={{ margin: '14px auto 0', maxWidth: 340, fontSize: 14, textWrap: 'balance' }}>
+      Gmail is invite-only while Google reviews Dancetify. Email{' '}
+      <a href={GMAIL_ACCESS_HREF} style={{ color: B.gold, fontWeight: 700 }}>{GMAIL_ACCESS_EMAIL}</a>{' '}
+      for access.
+    </p>
   )
 }
 
