@@ -30,8 +30,9 @@ function EmailImportSection() {
       <p {...p}>
         <strong>What we keep.</strong> Nothing. The classes found in your emails (studio, class name,
         teacher, dance style, date and time) and the report made from them stay in your browser and are
-        never sent to or stored by Dancetify. They are gone when you close or reload the page. If you
-        download your Wrapped card, that image is saved only on your device.
+        never sent to or stored by Dancetify. They are kept in that browser tab only, so reloading the
+        page doesn&apos;t lose your Wrapped, and are deleted when you close the tab or choose Start over.
+        If you download your Wrapped card, that image is saved only on your device.
       </p>
       <p {...p}>
         <strong>How long we have access.</strong> Gmail access is revoked automatically as soon as the

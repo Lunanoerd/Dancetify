@@ -17,6 +17,26 @@ import { BURGUNDY as B } from './burgundy'
 
 type Step = 'choose' | 'loading' | 'review' | 'report' | 'error'
 
+// The classes found are kept in this browser tab only (sessionStorage), so a
+// refresh doesn't lose them. Closing the tab or Start over clears them, and
+// nothing is sent to Dancetify.
+const SAVED_KEY = 'dancetify-wrapped'
+interface Saved { step: 'review' | 'report'; found: ImportedClass[]; selected: string[]; upcoming: number }
+
+function readSaved(): Saved | null {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SAVED_KEY) ?? 'null') as Saved | null
+    if (!s || (s.step !== 'review' && s.step !== 'report') || !Array.isArray(s.found) || !Array.isArray(s.selected)) return null
+    return s
+  } catch {
+    return null
+  }
+}
+
+function clearSaved() {
+  try { sessionStorage.removeItem(SAVED_KEY) } catch { /* storage unavailable */ }
+}
+
 const IS_DEV = process.env.NODE_ENV === 'development'
 
 // Gmail stays invite-only until Google verifies the app: only accounts added
@@ -81,6 +101,22 @@ export function EmailWrapped() {
 
   // Load the sign-in code now, so the popup can open straight from the click.
   useEffect(() => { preloadProviders() }, [])
+
+  // Back to the review list or report after a refresh in this tab
+  useEffect(() => {
+    const saved = readSaved()
+    if (!saved) return
+    setFound(saved.found)
+    setSelected(new Set(saved.selected))
+    setUpcoming(saved.upcoming ?? 0)
+    setStep(saved.step)
+  }, [])
+
+  useEffect(() => {
+    if (step !== 'review' && step !== 'report') return
+    const saved: Saved = { step, found, selected: [...selected], upcoming }
+    try { sessionStorage.setItem(SAVED_KEY, JSON.stringify(saved)) } catch { /* storage full or off: just not kept */ }
+  }, [step, found, selected, upcoming])
   // Each step starts at the top of the page
   useEffect(() => { window.scrollTo({ top: 0 }) }, [step])
 
@@ -88,6 +124,7 @@ export function EmailWrapped() {
   const report = useMemo(() => buildReport(chosen), [chosen])
 
   async function connect(provider: Provider) {
+    clearSaved()
     setStep('loading')
     setError('')
     setFailedProvider(null)
@@ -139,6 +176,7 @@ export function EmailWrapped() {
   }
 
   function startOver() {
+    clearSaved()
     setFound([])
     setSelected(new Set())
     setUpcoming(0)
