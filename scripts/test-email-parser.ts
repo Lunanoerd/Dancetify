@@ -1,6 +1,6 @@
 // Run with: npx tsx scripts/test-email-parser.ts
 // Checks the booking-email parser against sample confirmations.
-import { findClassDate, htmlToText, parseBookingEmail, parseBookingEmails, type ImportedClass, type RawEmail } from '../lib/email-import/parse'
+import { findClassDate, guessGenre, htmlToText, parseBookingEmail, parseBookingEmails, type ImportedClass, type RawEmail } from '../lib/email-import/parse'
 import { buildReport, classHours } from '../lib/email-import/report'
 
 let failures = 0
@@ -265,6 +265,21 @@ check('Report: top 3 lists', [r.topGenres, r.topStudios, r.topInstructors], [
 ])
 check('Report: empty',[buildReport([]).total, buildReport([]).topStudio, buildReport([]).busiestMonth], [0, '—', null])
 check('Report: overnight class', classHours({ startTime: '23:00', endTime: '00:30' }), 1.5)
+
+// Ballet and Contemporary are separate genres in Wrapped
+check('Genre: contemporary', guessGenre('Contemporary with Naz Pourzal'), 'Contemporary')
+check('Genre: lyrical', guessGenre('Lyrical Beginners'), 'Contemporary')
+check('Genre: contemporary ballet', guessGenre('Contemporary Ballet Open'), 'Contemporary')
+check('Genre: ballet', guessGenre('Ballet Barre Basics'), 'Ballet')
+check('Genre: modern jazz stays jazz', guessGenre('Modern Jazz'), 'Jazz/Musical Theatre')
+const contemp = parseBookingEmail({
+  id: 'contemp-1',
+  from: 'Studio 68 London <hello@studio68london.net>',
+  subject: "You're booked! Contemporary Open Class",
+  date: '2026-06-01T12:00:00Z',
+  text: `You're booked in for Contemporary Open Class on 03/06/2026 at 18:30. See you in class!`,
+})
+check('Contemporary class from a new studio', [contemp?.genre, contemp?.classDate], ['Contemporary', '2026-06-03'])
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)
