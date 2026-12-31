@@ -173,10 +173,10 @@ export function EmailWrapped() {
             </p>
             <div style={{ marginTop: 28, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <button type="button" style={{ ...goldPill, opacity: gmailReady ? 1 : 0.45, cursor: gmailReady ? 'pointer' : 'not-allowed' }} disabled={!gmailReady} onClick={() => connect('gmail')}>
-                Connect Gmail <Chevron />
+                {gmailReady ? <>Connect Gmail <Chevron /></> : 'Gmail · coming soon'}
               </button>
               <button type="button" style={{ ...goldPill, opacity: outlookReady ? 1 : 0.45, cursor: outlookReady ? 'pointer' : 'not-allowed' }} disabled={!outlookReady} onClick={() => connect('outlook')}>
-                Connect Outlook / Hotmail <Chevron />
+                {outlookReady ? <>Connect Outlook / Hotmail <Chevron /></> : 'Outlook · coming soon'}
               </button>
             </div>
             {!gmailReady && !outlookReady && (
