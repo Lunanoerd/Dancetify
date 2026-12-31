@@ -4,10 +4,10 @@
 // "Dancetify burgundy redesign" canvas. Filled only from the email report.
 
 import { useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { toPng } from 'html-to-image'
 import { GENRE_SHORT, type EmailReport, type Ranked } from '@/lib/email-import/report'
 import { BURGUNDY as B, loadFloorTexture, paintFloor } from './burgundy'
+import { HALO_CARD } from './reveal'
 
 const W = 1080
 const H = 1920
@@ -46,54 +46,10 @@ function RankList({ title, items, sizes, label }: { title: string; items: Ranked
   )
 }
 
-// The two big numbers start blurred when the card opens, then come into focus
-// while counting up. They keep a soft gold halo.
-const REVEAL_START = 450   // ms after the card opens
-const REVEAL_TIME = 1400   // ms for each number
-const REVEAL_GAP = 250     // ms between the two numbers
-export const REVEAL_DONE = REVEAL_START + REVEAL_GAP + REVEAL_TIME + 100
-const HALO = '0 0 34px rgba(248, 227, 164, .55), 0 0 90px rgba(248, 227, 164, .32)'
-const REVEAL_CSS = `@keyframes ew-reveal {
-  0% { filter: blur(26px); opacity: .35; transform: scale(.86); }
-  55% { opacity: 1; }
-  100% { filter: blur(0); opacity: 1; transform: scale(1); }
-}`
-
-/** Counts from 0 up to n, easing out, starting after delay ms. */
-function useCountUp(n: number, run: boolean, delay: number): number {
-  const [value, setValue] = useState(run ? 0 : n)
-  useEffect(() => {
-    if (!run) { setValue(n); return }
-    let frame = 0
-    const start = performance.now() + delay
-    const tick = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / REVEAL_TIME))
-      setValue(Math.round(n * (1 - Math.pow(1 - t, 3))))
-      if (t < 1) frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [n, run, delay])
-  return value
-}
-
-function StatNumber({ n, revealed, delay }: { n: number; revealed: boolean; delay: number }) {
-  const shown = useCountUp(n, !revealed, delay)
-  return (
-    <dd
-      style={{
-        margin: '0 0 0 -10px', fontFamily: B.display, fontSize: n >= 1000 ? 170 : 236, fontWeight: 600,
-        lineHeight: 0.76, letterSpacing: '-.05em', color: B.gold, textShadow: HALO, transformOrigin: '20% 70%',
-        animation: revealed ? 'none' : `ew-reveal ${REVEAL_TIME}ms cubic-bezier(.2, .7, .2, 1) ${delay}ms both`,
-      }}
-    >
-      {revealed ? n : shown}
-    </dd>
+function Card({ report, year }: { report: EmailReport; year: string }) {
+  const stat = (n: number) => (
+    <dd style={{ margin: '0 0 0 -10px', fontFamily: B.display, fontSize: n >= 1000 ? 170 : 236, fontWeight: 600, lineHeight: 0.76, letterSpacing: '-.05em', color: B.gold, textShadow: HALO_CARD }}>{n}</dd>
   )
-}
-
-function Card({ report, year, revealed }: { report: EmailReport; year: string; revealed: boolean }) {
-  const stat = (n: number, delay: number) => <StatNumber n={n} revealed={revealed} delay={delay} />
   return (
     <main
       style={{
@@ -102,7 +58,6 @@ function Card({ report, year, revealed }: { report: EmailReport; year: string; r
         fontFamily: B.body, fontWeight: 600, fontSize: 40, lineHeight: 1.2, color: B.cream,
       }}
     >
-      {!revealed && <style>{REVEAL_CSS}</style>}
       <h1 style={{ margin: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 34 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={B.logo} alt="Dancetify" style={{ alignSelf: 'flex-start', display: 'block', width: 560, height: 'auto', aspectRatio: '1549 / 186' }} />
@@ -114,12 +69,12 @@ function Card({ report, year, revealed }: { report: EmailReport; year: string; r
       <dl style={{ margin: 0, display: 'flex', gap: 48 }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column-reverse', gap: 26 }}>
           <dt style={{ fontWeight: 700, fontSize: 42, lineHeight: 1.15, height: 97 }}>Total classes</dt>
-          {stat(report.total, REVEAL_START)}
+          {stat(report.total)}
         </div>
         <div aria-hidden="true" style={{ width: 2, background: B.line }} />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column-reverse', gap: 26 }}>
           <dt style={{ fontWeight: 700, fontSize: 42, lineHeight: 1.15, height: 97 }}>Hours on<br />the dance floor</dt>
-          {stat(Math.round(report.totalHours), REVEAL_START + REVEAL_GAP)}
+          {stat(Math.round(report.totalHours))}
         </div>
       </dl>
 
@@ -159,14 +114,6 @@ export function EmailWrappedCard({ report, year, onClose }: { report: EmailRepor
   const [scale, setScale] = useState(0.3)
   const [busy, setBusy] = useState(false)
   const [canShare, setCanShare] = useState(false)
-  // Skip the reveal for people who turn animations off
-  const [revealed, setRevealed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-
-  useEffect(() => {
-    if (revealed) return
-    const t = setTimeout(() => setRevealed(true), REVEAL_DONE)
-    return () => clearTimeout(t)
-  }, [revealed])
 
   useEffect(() => {
     const resize = () => setScale(Math.min((window.innerHeight - 150) / H, (window.innerWidth - 32) / W))
@@ -180,11 +127,6 @@ export function EmailWrappedCard({ report, year, onClose }: { report: EmailRepor
   }, [onClose])
 
   async function render(): Promise<string | null> {
-    // Saved mid-reveal: show the finished numbers first, so the picture isn't blurred
-    if (!revealed) {
-      flushSync(() => setRevealed(true))
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
-    }
     if (!cardRef.current) return null
     // Exported at its real size, 1080×1920, whatever size it shows on screen.
     // The floor is painted straight onto a canvas and only the text and logo go
@@ -252,7 +194,7 @@ export function EmailWrappedCard({ report, year, onClose }: { report: EmailRepor
     >
       <div onClick={e => e.stopPropagation()} style={{ width: W * scale, height: H * scale, flex: 'none', borderRadius: 18, overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,.45)' }}>
         <div style={{ width: W, height: H, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-          <div ref={cardRef} style={{ width: W, height: H, ...B.floor(TILE, ANGLE) }}><Card report={report} year={year} revealed={revealed} /></div>
+          <div ref={cardRef} style={{ width: W, height: H, ...B.floor(TILE, ANGLE) }}><Card report={report} year={year} /></div>
         </div>
       </div>
       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>

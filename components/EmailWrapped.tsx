@@ -7,12 +7,13 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { guessGenre, isStudioEmail, parseBookingEmail, parseBookingEmails, WRAPPED_GENRES, type ImportedClass, type RawEmail, type WrappedGenre } from '@/lib/email-import/parse'
+import { guessGenre, isStudioEmail, parseBookingEmail, parseBookingEmails, STUDIO_NAMES, WRAPPED_GENRES, type ImportedClass, type RawEmail, type WrappedGenre } from '@/lib/email-import/parse'
 import { fetchBookingEmails, isProviderConfigured, preloadProviders, type Provider } from '@/lib/email-import/providers'
 import { buildReport, GENRE_SHORT, type Ranked } from '@/lib/email-import/report'
 import { MonthlyChart } from './charts/MonthlyChart'
 import { Divider, EmailWrappedCard, Sparkle } from './EmailWrappedCard'
 import { BURGUNDY as B } from './burgundy'
+import { HALO, REVEAL_CSS, REVEAL_WAIT, revealStyle, useCountUp } from './reveal'
 
 type Step = 'choose' | 'loading' | 'review' | 'report' | 'error'
 
@@ -96,6 +97,7 @@ export function EmailWrapped() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [upcoming, setUpcoming] = useState(0)
   const [showCard, setShowCard] = useState(false)
+  const [adding, setAdding] = useState(false)
   const rawEmails = useRef<RawEmail[]>([]) // kept only for the local debugging export
 
   // Load the sign-in code now, so the popup can open straight from the click.
@@ -159,6 +161,19 @@ export function EmailWrapped() {
     })
   }
 
+  // A class the emails missed, added by hand. It counts like any other class
+  // (1 hour, as there's no end time) and is kept only in this tab.
+  function addClass(c: ImportedClass) {
+    setFound(f => [c, ...f])
+    setSelected(s => new Set(s).add(c.emailId))
+    setAdding(false)
+  }
+
+  function removeClass(id: string) {
+    setFound(f => f.filter(c => c.emailId !== id))
+    setSelected(s => { const next = new Set(s); next.delete(id); return next })
+  }
+
   function setGenre(id: string, genre: WrappedGenre) {
     setFound(f => f.map(c => (c.emailId === id ? { ...c, genre } : c)))
   }
@@ -179,6 +194,7 @@ export function EmailWrapped() {
 
   function startOver() {
     clearSaved()
+    setAdding(false)
     setFound([])
     setSelected(new Set())
     setUpcoming(0)
@@ -265,8 +281,23 @@ export function EmailWrapped() {
               {upcoming > 0 && ` ${plural(upcoming, 'upcoming class')} ${upcoming === 1 ? 'isn\'t' : 'aren\'t'} included, since you haven't been yet.`}
             </p>
 
+            {adding ? (
+              <AddClassForm
+                studios={[...new Set([...found.map(c => c.studioName), ...STUDIO_NAMES])].filter(Boolean).sort()}
+                instructors={[...new Set(found.map(c => c.instructor))].filter(Boolean).sort()}
+                onAdd={addClass}
+                onCancel={() => setAdding(false)}
+              />
+            ) : (
+              <button type="button" style={{ ...outlinePill, minHeight: 48, fontSize: 15, marginBottom: 16 }} onClick={() => setAdding(true)}>
+                + Add a class we missed
+              </button>
+            )}
+
             {found.map(c => {
               const on = selected.has(c.emailId)
+              const manual = isManual(c)
+              const title = manual ? `${GENRE_SHORT[c.genre] ?? c.genre} class` : c.className
               return (
                 <article key={c.emailId} style={{ display: 'grid', gridTemplateColumns: '34px minmax(0, 1fr)', columnGap: 10, padding: '14px 0', borderTop: `1px solid ${B.line}`, opacity: on ? 1 : 0.5 }}>
                   <input
@@ -278,21 +309,29 @@ export function EmailWrapped() {
                   />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
                     <label htmlFor={`c-${c.emailId}`} style={{ fontFamily: B.display, fontSize: 14.5, fontWeight: 600, lineHeight: 1.35, textWrap: 'pretty', cursor: 'pointer' }}>
-                      {c.className}
+                      {title}
+                      {manual && <span style={{ marginLeft: 8, fontFamily: B.body, fontWeight: 700, fontSize: 12.5, color: B.gold, whiteSpace: 'nowrap' }}>Added by you</span>}
                     </label>
                     <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4, columnGap: 12 }}>
                       <span style={{ fontWeight: 700, fontSize: 15.5 }}>{c.instructor || c.studioName}</span>
-                      <GenrePicker value={c.genre} onChange={g => setGenre(c.emailId, g)} label={`Style for ${c.className}`} />
+                      <GenrePicker value={c.genre} onChange={g => setGenre(c.emailId, g)} label={`Style for ${title}`} />
                     </span>
-                    <span style={{ fontSize: 14.5 }}>
-                      {c.instructor ? `${c.studioName} · ` : ''}{c.classDate.split('-').reverse().join('/')}{c.startTime ? ` · ${c.startTime}` : ''}
+                    <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14.5 }}>
+                      <span>
+                        {c.instructor ? `${c.studioName} · ` : ''}
+                        {manual ? monthName(c.classDate.slice(0, 7)) : c.classDate.split('-').reverse().join('/')}
+                        {c.startTime ? ` · ${c.startTime}` : ''}
+                      </span>
+                      {manual && (
+                        <button type="button" onClick={() => removeClass(c.emailId)} style={{ ...textButton, minHeight: 0, fontSize: 14 }}>Remove</button>
+                      )}
                     </span>
                   </div>
                 </article>
               )
             })}
 
-            {found.length > 0 && (
+            {found.length > 0 && !adding && (
               <div style={{ position: 'sticky', bottom: 92, zIndex: 2, marginTop: 8, paddingTop: 12 }}>
                 <button type="button" style={{ ...goldPill, opacity: chosen.length ? 1 : 0.45, boxShadow: '0 10px 30px rgba(22, 2, 7, .45)' }} disabled={chosen.length === 0} onClick={() => setStep('report')}>
                   See my Wrapped · {plural(chosen.length, 'class')} <Chevron />
@@ -314,18 +353,20 @@ export function EmailWrapped() {
 
         {step === 'report' && (
           <section style={{ marginTop: 30 }}>
+            {/* Blurred when the report opens, then revealed in turn. Replays each time. */}
+            <style>{REVEAL_CSS}</style>
             <dl style={{ margin: 0, display: 'flex', gap: 22 }}>
-              <BigStat label="Total classes" value={report.total} />
+              <BigStat label="Total classes" value={report.total} delay={REVEAL_WAIT} />
               <div aria-hidden="true" style={{ width: 1, background: B.line }} />
-              <BigStat label="Hours on the dance floor" value={Math.round(report.totalHours)} />
+              <BigStat label="Hours on the dance floor" value={Math.round(report.totalHours)} delay={REVEAL_WAIT + 300} />
             </dl>
             <dl style={{ margin: '22px 0 0', paddingTop: 16, borderTop: `1px solid ${B.line}`, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <SmallStat label="Studios" value={report.studios} />
-              <SmallStat label="Teachers" value={report.teachers} />
+              <SmallStat label="Studios" value={report.studios} delay={REVEAL_WAIT + 700} />
+              <SmallStat label="Teachers" value={report.teachers} delay={REVEAL_WAIT + 850} />
             </dl>
 
-            <Ranking title="Top 3 genres" items={report.topGenres} sizes={[40, 30, 23]} label={g => GENRE_SHORT[g] ?? g} />
-            <Ranking title="Top 3 instructors" items={report.topInstructors} sizes={[26, 22, 19]} />
+            <Ranking title="Top 3 genres" items={report.topGenres} sizes={[40, 30, 23]} label={g => GENRE_SHORT[g] ?? g} delay={REVEAL_WAIT + 1300} />
+            <Ranking title="Top 3 instructors" items={report.topInstructors} sizes={[26, 22, 19]} delay={REVEAL_WAIT + 2100} />
             <Ranking title="Top studios" items={report.topStudios} sizes={[22, 19, 17]} />
 
             {report.busiestMonth && (
@@ -415,33 +456,48 @@ function GenrePicker({ value, onChange, label }: { value: WrappedGenre; onChange
   )
 }
 
-function BigStat({ label, value }: { label: string; value: number }) {
+function BigStat({ label, value, delay }: { label: string; value: number; delay: number }) {
+  const shown = useCountUp(value, delay)
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column-reverse', gap: 12 }}>
       <dt style={{ fontWeight: 700, fontSize: 16, lineHeight: 1.2 }}>{label}</dt>
-      <dd style={{ margin: 0, fontFamily: B.display, fontSize: value >= 1000 ? 54 : 72, fontWeight: 600, lineHeight: 0.85, letterSpacing: '-.05em', color: B.gold }}>{value}</dd>
+      <dd
+        className="ew-reveal"
+        aria-label={String(value)}
+        style={{
+          margin: 0, fontFamily: B.display, fontSize: value >= 1000 ? 54 : 72, fontWeight: 600, lineHeight: 0.85, letterSpacing: '-.05em',
+          color: B.gold, textShadow: HALO, transformOrigin: '20% 70%', ...revealStyle('number', delay),
+        }}
+      >
+        {shown}
+      </dd>
     </div>
   )
 }
 
-function SmallStat({ label, value }: { label: string; value: number }) {
+function SmallStat({ label, value, delay }: { label: string; value: number; delay: number }) {
+  const shown = useCountUp(value, delay)
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-      <dd style={{ margin: 0, fontFamily: B.display, fontSize: 30, fontWeight: 600, lineHeight: 1, letterSpacing: '-.03em' }}>{value}</dd>
+      <dd className="ew-reveal" aria-label={String(value)} style={{ margin: 0, fontFamily: B.display, fontSize: 30, fontWeight: 600, lineHeight: 1, letterSpacing: '-.03em', transformOrigin: '0 70%', ...revealStyle('number', delay) }}>{shown}</dd>
       <dt style={{ fontWeight: 700, fontSize: 15 }}>{label}</dt>
     </div>
   )
 }
 
-function Ranking({ title, items, sizes, label }: { title: string; items: Ranked[]; sizes: number[]; label?: (s: string) => string }) {
+function Ranking({ title, items, sizes, label, delay }: { title: string; items: Ranked[]; sizes: number[]; label?: (s: string) => string; delay?: number }) {
   if (items.length === 0) return null
   return (
     <section style={{ marginTop: 26, paddingTop: 16, borderTop: `1px solid ${B.line}` }}>
       <h2 style={sectionH}>{title}</h2>
       <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
         {items.map((it, i) => (
-          <li key={it.name} style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 14, paddingTop: i === 0 ? 10 : 6 }}>
-            <span style={{ minWidth: 0, fontFamily: B.display, fontSize: sizes[i], fontWeight: 600, lineHeight: 1.15, letterSpacing: '-.03em', overflowWrap: 'anywhere' }}>
+          <li
+            key={it.name}
+            className={delay === undefined ? undefined : 'ew-reveal'}
+            style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 14, paddingTop: i === 0 ? 10 : 6, ...(delay === undefined ? {} : revealStyle('item', delay + i * 220)) }}
+          >
+            <span style={{ minWidth: 0, fontFamily: B.display, fontSize: fitSize(label ? label(it.name) : it.name, sizes[i]), fontWeight: 600, lineHeight: 1.15, letterSpacing: '-.03em', overflowWrap: 'anywhere' }}>
               {label ? label(it.name) : it.name}
             </span>
             <span style={{ flex: 'none', fontWeight: 700, fontSize: 15 }}>{plural(it.count, 'class')}</span>
@@ -449,5 +505,101 @@ function Ranking({ title, items, sizes, label }: { title: string; items: Ranked[
         ))}
       </ol>
     </section>
+  )
+}
+
+/**
+ * Shrinks a ranking name so it fits on one line beside its count, on any
+ * phone width: about 0.8em a letter in Unbounded, and ~135px kept for the
+ * page padding and "12 classes". Very long names still wrap.
+ */
+function fitSize(text: string, size: number): string {
+  if (text.length <= 6) return `${size}px`
+  return `max(17px, min(${size}px, calc((min(100vw, 480px) - 135px) / ${(text.length * 0.8).toFixed(2)})))`
+}
+
+const isManual = (c: ImportedClass) => c.emailId.startsWith('manual-')
+
+const fieldStyle: React.CSSProperties = {
+  width: '100%', height: 48, boxSizing: 'border-box', padding: '0 14px', border: `1px solid ${B.line}`, borderRadius: 12,
+  background: 'rgba(22, 2, 7, .25)', color: B.cream, fontFamily: 'inherit', fontWeight: 700, fontSize: 16,
+}
+const SELECT_ARROW = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="#F8E3A4" stroke-width="2"><path d="M1 1l5 5 5-5"/></svg>')}")`
+const selectStyle: React.CSSProperties = {
+  ...fieldStyle, paddingRight: 38, appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer',
+  backgroundImage: SELECT_ARROW, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 14px center',
+}
+
+/** Add a class by hand: just studio, instructor, style and month. */
+function AddClassForm({ studios, instructors, onAdd, onCancel }: {
+  studios: string[]; instructors: string[]; onAdd: (c: ImportedClass) => void; onCancel: () => void
+}) {
+  const now = new Date()
+  const thisYear = now.getFullYear()
+  const [studio, setStudio] = useState('')
+  const [instructor, setInstructor] = useState('')
+  const [genre, setGenre] = useState<WrappedGenre | ''>('')
+  const [month, setMonth] = useState(now.getMonth() + 1)
+  const [year, setYear] = useState(thisYear)
+  const [problem, setProblem] = useState('')
+  const future = year === thisYear && month > now.getMonth() + 1
+  // A problem message goes once they change something
+  useEffect(() => { setProblem('') }, [studio, instructor, genre, month, year])
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!studio.trim()) return setProblem('Add the studio.')
+    if (!genre) return setProblem('Choose a style.')
+    if (future) return setProblem('Choose a month you\'ve already danced in.')
+    onAdd({
+      emailId: `manual-${Date.now()}`,
+      studioName: studio.trim(),
+      className: '',
+      instructor: instructor.trim(),
+      genre,
+      classDate: `${year}-${String(month).padStart(2, '0')}-01`,
+      startTime: null,
+      endTime: null,
+    })
+  }
+
+  const field = (id: string, label: string, input: React.ReactNode) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <label htmlFor={id} style={{ fontSize: 14.5, fontWeight: 700 }}>{label}</label>
+      {input}
+    </div>
+  )
+
+  return (
+    <form onSubmit={submit} style={{ margin: '0 0 18px', padding: 16, border: `1px solid ${B.line}`, borderRadius: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <h3 style={{ margin: 0, fontFamily: B.display, fontSize: 18, fontWeight: 600, color: B.gold }}>Add a class</h3>
+      {field('ew-add-studio', 'Studio', <input id="ew-add-studio" list="ew-studios" value={studio} onChange={e => setStudio(e.target.value)} placeholder="e.g. The Manor LDN" autoComplete="off" style={fieldStyle} />)}
+      <datalist id="ew-studios">{studios.map(s => <option key={s} value={s} />)}</datalist>
+      {field('ew-add-instructor', 'Instructor', <input id="ew-add-instructor" list="ew-instructors" value={instructor} onChange={e => setInstructor(e.target.value)} placeholder="Leave blank if you're not sure" autoComplete="off" style={fieldStyle} />)}
+      <datalist id="ew-instructors">{instructors.map(s => <option key={s} value={s} />)}</datalist>
+      {field('ew-add-style', 'Style', (
+        <select id="ew-add-style" value={genre} onChange={e => setGenre(e.target.value as WrappedGenre)} style={selectStyle}>
+          <option value="" disabled>Choose a style</option>
+          {WRAPPED_GENRES.map(g => <option key={g} value={g}>{GENRE_SHORT[g] ?? g}</option>)}
+        </select>
+      ))}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {field('ew-add-month', 'Month', (
+          <select id="ew-add-month" value={month} onChange={e => setMonth(+e.target.value)} style={selectStyle}>
+            {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+          </select>
+        ))}
+        {field('ew-add-year', 'Year', (
+          <select id="ew-add-year" value={year} onChange={e => setYear(+e.target.value)} style={selectStyle}>
+            {[thisYear, thisYear - 1, thisYear - 2].map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        ))}
+      </div>
+      {problem && <p role="alert" style={{ margin: 0, fontWeight: 700, color: B.gold }}>{problem}</p>}
+      <div style={{ display: 'flex', gap: 10 }}>
+        <button type="submit" style={{ ...goldPill, minHeight: 48, fontSize: 15 }}>Add class</button>
+        <button type="button" onClick={onCancel} style={{ ...outlinePill, minHeight: 48, fontSize: 15 }}>Cancel</button>
+      </div>
+    </form>
   )
 }
